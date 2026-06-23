@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BB-Mapper</title>
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --surface: #16161a;
+    --border: #2a2a35;
+    --accent: #7c3aed;
+    --accent2: #06b6d4;
+    --text: #e2e2e8;
+    --muted: #666680;
+    --critical: #ef4444;
+    --high: #f97316;
+    --medium: #eab308;
+    --low: #22c55e;
+    --info: #64748b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', monospace; font-size: 14px; }
+
+  .layout { display: flex; height: 100vh; overflow: hidden; }
+
+  /* sidebar */
+  .sidebar {
+    width: 240px; min-width: 240px; background: var(--surface);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column;
+  }
+  .sidebar-header {
+    padding: 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .sidebar-header h1 { font-size: 16px; font-weight: 700; color: var(--accent); letter-spacing: 2px; }
+  .sidebar-targets { flex: 1; overflow-y: auto; padding: 8px 0; }
+  .sidebar-target {
+    padding: 10px 16px; cursor: pointer; border-left: 3px solid transparent;
+    transition: all 0.15s;
+  }
+  .sidebar-target:hover { background: rgba(124,58,237,0.1); }
+  .sidebar-target.active { border-left-color: var(--accent); background: rgba(124,58,237,0.15); }
+  .sidebar-target .name { font-weight: 600; }
+  .sidebar-target .scope { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .add-target-btn {
+    margin: 12px; padding: 8px; border: 1px dashed var(--border); border-radius: 6px;
+    background: none; color: var(--muted); cursor: pointer; font-size: 13px; width: calc(100% - 24px);
+    transition: all 0.15s;
+  }
+  .add-target-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* main */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .topbar {
+    padding: 12px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface);
+  }
+  .topbar h2 { font-size: 16px; font-weight: 600; }
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px;
+    color: var(--muted); transition: all 0.15s;
+  }
+  .tab:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+  .tab.active { color: var(--text); background: var(--accent); }
+
+  .content { flex: 1; overflow-y: auto; padding: 20px; }
+
+  /* cards */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px; margin-bottom: 12px;
+  }
+  .card-title { font-weight: 600; margin-bottom: 12px; color: var(--accent2); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+
+  /* finding/alert rows */
+  .row {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .row:last-child { border-bottom: none; }
+  .badge {
+    font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px;
+    text-transform: uppercase; white-space: nowrap; flex-shrink: 0;
+  }
+  .badge-critical { background: rgba(239,68,68,0.2); color: var(--critical); border: 1px solid rgba(239,68,68,0.4); }
+  .badge-high     { background: rgba(249,115,22,0.2); color: var(--high);     border: 1px solid rgba(249,115,22,0.4); }
+  .badge-medium   { background: rgba(234,179,8,0.2);  color: var(--medium);   border: 1px solid rgba(234,179,8,0.4); }
+  .badge-low      { background: rgba(34,197,94,0.2);  color: var(--low);      border: 1px solid rgba(34,197,94,0.4); }
+  .badge-info     { background: rgba(100,116,139,0.2);color: var(--info);     border: 1px solid rgba(100,116,139,0.4); }
+  .badge-lead          { background: rgba(124,58,237,0.2); color: #a78bfa; border: 1px solid rgba(124,58,237,0.4); }
+  .badge-suspicious    { background: rgba(249,115,22,0.2); color: var(--high); border: 1px solid rgba(249,115,22,0.4); }
+  .badge-confirmed     { background: rgba(239,68,68,0.2);  color: var(--critical); border: 1px solid rgba(239,68,68,0.4); }
+  .badge-reported      { background: rgba(34,197,94,0.2);  color: var(--low); border: 1px solid rgba(34,197,94,0.4); }
+  .row-text { flex: 1; }
+  .row-title { font-weight: 500; }
+  .row-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .row-time { font-size: 11px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+
+  /* subdomains table */
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; padding: 8px 12px; font-size: 12px; color: var(--muted); text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  tr:hover td { background: rgba(255,255,255,0.03); }
+  .notable-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; }
+
+  /* note */
+  .note-area {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); font-family: monospace; font-size: 13px; padding: 12px;
+    resize: vertical; min-height: 200px; outline: none;
+  }
+  .note-area:focus { border-color: var(--accent); }
+  .save-btn {
+    margin-top: 8px; padding: 6px 16px; background: var(--accent); border: none;
+    border-radius: 6px; color: white; cursor: pointer; font-size: 13px;
+  }
+  .save-btn:hover { opacity: 0.85; }
+
+  /* stats bar */
+  .stats { display: flex; gap: 16px; margin-bottom: 20px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; flex: 1; }
+  .stat-num { font-size: 24px; font-weight: 700; color: var(--accent2); }
+  .stat-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* empty */
+  .empty { color: var(--muted); font-size: 13px; padding: 20px 0; text-align: center; }
+
+  /* status dot */
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; }
+  .dot-200 { background: var(--low); }
+  .dot-301, .dot-302 { background: var(--medium); }
+  .dot-403, .dot-401 { background: var(--high); }
+  .dot-500 { background: var(--critical); }
+  .dot-other { background: var(--muted); }
+
+  .unread-badge { background: var(--accent); color: white; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 10px; margin-left: 6px; }
+
+  /* modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; width: 420px; }
+  .modal h3 { margin-bottom: 16px; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; margin-bottom: 5px; font-size: 13px; color: var(--muted); }
+  .form-input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); font-size: 13px; padding: 8px 10px; outline: none;
+  }
+  .form-input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .btn { padding: 7px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-secondary { background: var(--border); color: var(--text); }
+
+  .scope-pill { font-size: 11px; background: rgba(6,182,212,0.15); color: var(--accent2); border: 1px solid rgba(6,182,212,0.3); padding: 2px 8px; border-radius: 20px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h1>BB-MAPPER</h1>
+    </div>
+    <div class="sidebar-targets" id="sidebar-targets">
+      <div class="empty">Loading...</div>
+    </div>
+    <button class="add-target-btn" onclick="showAddTarget()">+ Add Target</button>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <h2 id="topbar-title">Select a target</h2>
+        <span id="topbar-scope" class="scope-pill" style="display:none"></span>
+      </div>
+      <div class="tabs" id="tabs" style="display:none">
+        <div class="tab active" onclick="switchTab('overview')">Overview</div>
+        <div class="tab" onclick="switchTab('subdomains')">Assets</div>
+        <div class="tab" onclick="switchTab('findings')">Findings</div>
+        <div class="tab" onclick="switchTab('notes')">Notes</div>
+        <div class="tab" onclick="switchTab('alerts')">
+          Alerts<span id="alert-count" class="unread-badge" style="display:none"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="content" id="content">
+      <div class="empty" style="margin-top:80px;">
+        <div style="font-size:32px;margin-bottom:12px;">🎯</div>
+        <div>Select or add a target to start</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Target Modal -->
+<div class="modal-overlay" id="add-target-modal" style="display:none">
+  <div class="modal">
+    <h3>Add Target</h3>
+    <div class="form-group">
+      <label>Name (e.g. example.com)</label>
+      <input class="form-input" id="new-target-name" placeholder="example.com" />
+    </div>
+    <div class="form-group">
+      <label>Scope</label>
+      <input class="form-input" id="new-target-scope" placeholder="*.example.com" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="hideAddTarget()">Cancel</button>
+      <button class="btn btn-primary" onclick="addTarget()">Add</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';  // same origin
+let currentTarget = null;
+let currentTab = 'overview';
+let allTargets = [];
+
+async function apiFetch(path, opts = {}) {
+  const r = await fetch(API + path, {
+    headers: {'Content-Type': 'application/json'},
+    ...opts
+  });
+  if (r.status === 204) return null;
+  return r.json();
+}
+
+async function loadTargets() {
+  allTargets = await apiFetch('/targets');
+  renderSidebar();
+}
+
+function renderSidebar() {
+  const el = document.getElementById('sidebar-targets');
+  if (!allTargets.length) {
+    el.innerHTML = '<div class="empty">No targets yet</div>';
+    return;
+  }
+  el.innerHTML = allTargets.map(t => `
+    <div class="sidebar-target ${currentTarget?.id === t.id ? 'active' : ''}" onclick="selectTarget(${t.id})">
+      <div class="name">${t.name}</div>
+      <div class="scope">${t.scope || 'No scope set'}</div>
+    </div>
+  `).join('');
+}
+
+async function selectTarget(id) {
+  currentTarget = allTargets.find(t => t.id === id);
+  currentTab = 'overview';
+  document.getElementById('topbar-title').textContent = currentTarget.name;
+  const scopeEl = document.getElementById('topbar-scope');
+  if (currentTarget.scope) {
+    scopeEl.textContent = currentTarget.scope;
+    scopeEl.style.display = '';
+  } else {
+    scopeEl.style.display = 'none';
+  }
+  document.getElementById('tabs').style.display = '';
+  renderSidebar();
+  await refreshTab();
+}
+
+async function refreshTab() {
+  if (!currentTarget) return;
+  setActiveTab(currentTab);
+  switch (currentTab) {
+    case 'overview':   await renderOverview(); break;
+    case 'subdomains': await renderSubdomains(); break;
+    case 'findings':   await renderFindings(); break;
+    case 'notes':      await renderNotes(); break;
+    case 'alerts':     await renderAlerts(); break;
+  }
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  refreshTab();
+}
+
+function setActiveTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => {
+    if (t.textContent.toLowerCase().startsWith(tab)) t.classList.add('active');
+  });
+}
+
+async function renderOverview() {
+  const data = await apiFetch(`/targets/${currentTarget.id}/summary`);
+  const findings = data.findings || [];
+  const subs = data.subdomains || [];
+  const alerts = data.unread_alerts || [];
+
+  updateAlertCount(alerts.length);
+
+  const bySev = {critical:0,high:0,medium:0,low:0,info:0};
+  findings.forEach(f => bySev[f.severity] = (bySev[f.severity]||0) + 1);
+
+  const recent = findings.slice(0, 5);
+  const notable = subs.filter(s => s.is_notable).slice(0, 5);
+
+  document.getElementById('content').innerHTML = `
+    <div class="stats">
+      <div class="stat"><div class="stat-num">${subs.length}</div><div class="stat-label">Assets</div></div>
+      <div class="stat"><div class="stat-num">${findings.length}</div><div class="stat-label">Findings</div></div>
+      <div class="stat"><div class="stat-num" style="color:var(--critical)">${bySev.critical+bySev.high}</div><div class="stat-label">Critical/High</div></div>
+      <div class="stat"><div class="stat-num" style="color:var(--accent)">${alerts.length}</div><div class="stat-label">Unread Alerts</div></div>
+    </div>
+
+    ${data.note ? `
+    <div class="card">
+      <div class="card-title">Target Notes</div>
+      <pre style="font-family:monospace;font-size:12px;white-space:pre-wrap;color:var(--muted)">${escHtml(data.note)}</pre>
+    </div>` : ''}
+
+    ${recent.length ? `
+    <div class="card">
+      <div class="card-title">Recent Findings</div>
+      ${recent.map(f => `
+        <div class="row">
+          <span class="badge badge-${f.severity}">${f.severity}</span>
+          <div class="row-text">
+            <div class="row-title">${escHtml(f.title)}</div>
+            <div class="row-sub">${escHtml(f.description||'')} · <span class="badge badge-${f.status}">${f.status}</span></div>
+          </div>
+          <div class="row-time">${fmtDate(f.created_at)}</div>
+        </div>
+      `).join('')}
+    </div>` : ''}
+
+    ${notable.length ? `
+    <div class="card">
+      <div class="card-title">Notable Assets</div>
+      ${notable.map(s => `
+        <div class="row">
+          <span class="notable-dot"></span>
+          <div class="row-text"><div class="row-title">${escHtml(s.url)}</div></div>
+          <div class="row-time">${s.status_code || '—'}</div>
+        </div>
+      `).join('')}
+    </div>` : ''}
+  `;
+}
+
+async function renderSubdomains() {
+  const subs = await apiFetch(`/targets/${currentTarget.id}/subdomains`);
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="card-title">Assets (${subs.length})</div>
+      ${subs.length ? `
+      <table>
+        <thead><tr><th>URL</th><th>Status</th><th>Notable</th><th>Last Checked</th></tr></thead>
+        <tbody>
+          ${subs.map(s => `
+            <tr>
+              <td>${escHtml(s.url)}</td>
+              <td>${statusDot(s.status_code)}${s.status_code || '—'}</td>
+              <td>${s.is_notable ? '⭐' : ''}</td>
+              <td style="color:var(--muted);font-size:12px">${fmtDate(s.last_checked)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>` : '<div class="empty">No assets tracked yet</div>'}
+    </div>
+  `;
+}
+
+async function renderFindings() {
+  const findings = await apiFetch(`/targets/${currentTarget.id}/findings`);
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="card-title">Findings (${findings.length})</div>
+      ${findings.length ? findings.map(f => `
+        <div class="row">
+          <span class="badge badge-${f.severity}">${f.severity}</span>
+          <div class="row-text">
+            <div class="row-title">${escHtml(f.title)}</div>
+            <div class="row-sub">${escHtml(f.description||'')} &nbsp;·&nbsp; <span class="badge badge-${f.status}">${f.status}</span></div>
+          </div>
+          <div class="row-time">${fmtDate(f.created_at)}</div>
+        </div>
+      `).join('') : '<div class="empty">No findings yet</div>'}
+    </div>
+  `;
+}
+
+async function renderNotes() {
+  const note = await apiFetch(`/targets/${currentTarget.id}/note`);
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="card-title">Target Notes</div>
+      <textarea class="note-area" id="note-content">${escHtml(note?.content||'')}</textarea>
+      <button class="save-btn" onclick="saveNote()">Save Note</button>
+    </div>
+  `;
+}
+
+async function saveNote() {
+  const content = document.getElementById('note-content').value;
+  await apiFetch(`/targets/${currentTarget.id}/note`, {
+    method: 'PUT',
+    body: JSON.stringify({content})
+  });
+}
+
+async function renderAlerts() {
+  const alerts = await apiFetch(`/alerts?target_id=${currentTarget.id}`);
+  updateAlertCount(alerts.filter(a => !a.is_read).length);
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="card-title">Alerts (${alerts.length})</div>
+      ${alerts.length ? alerts.map(a => `
+        <div class="row" style="${a.is_read ? 'opacity:0.5' : ''}">
+          ${a.is_notable ? '<span style="font-size:16px">⭐</span>' : '<span style="width:16px;display:inline-block"></span>'}
+          <div class="row-text">
+            <div class="row-title">${escHtml(a.message)}</div>
+            <div class="row-sub">${a.type} · ${a.is_read ? 'read' : '<strong>unread</strong>'}</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <div class="row-time">${fmtDate(a.created_at)}</div>
+            ${!a.is_read ? `<button class="btn btn-secondary" style="padding:3px 10px;font-size:11px" onclick="ackAlert(${a.id})">Ack</button>` : ''}
+          </div>
+        </div>
+      `).join('') : '<div class="empty">No alerts</div>'}
+    </div>
+  `;
+}
+
+async function ackAlert(id) {
+  await apiFetch(`/alerts/${id}/read`, {method:'PUT'});
+  renderAlerts();
+}
+
+function updateAlertCount(n) {
+  const el = document.getElementById('alert-count');
+  if (n > 0) { el.textContent = n; el.style.display = ''; }
+  else { el.style.display = 'none'; }
+}
+
+function showAddTarget() { document.getElementById('add-target-modal').style.display = 'flex'; }
+function hideAddTarget() { document.getElementById('add-target-modal').style.display = 'none'; }
+
+async function addTarget() {
+  const name = document.getElementById('new-target-name').value.trim();
+  const scope = document.getElementById('new-target-scope').value.trim();
+  if (!name) return;
+  await apiFetch('/targets', {method:'POST', body: JSON.stringify({name, scope})});
+  hideAddTarget();
+  document.getElementById('new-target-name').value = '';
+  document.getElementById('new-target-scope').value = '';
+  await loadTargets();
+}
+
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function fmtDate(s) {
+  if (!s) return '';
+  const d = new Date(s + (s.endsWith('Z') ? '' : 'Z'));
+  return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+
+function statusDot(code) {
+  if (!code) return `<span class="dot dot-other"></span>`;
+  if (code >= 200 && code < 300) return `<span class="dot dot-200"></span>`;
+  if (code >= 300 && code < 400) return `<span class="dot dot-301"></span>`;
+  if (code === 401 || code === 403) return `<span class="dot dot-403"></span>`;
+  if (code >= 500) return `<span class="dot dot-500"></span>`;
+  return `<span class="dot dot-other"></span>`;
+}
+
+// Auto-refresh alerts every 30s
+setInterval(async () => {
+  if (currentTarget) {
+    const alerts = await apiFetch(`/alerts?target_id=${currentTarget.id}&unread=true`);
+    updateAlertCount(alerts.length);
+  }
+}, 30000);
+
+loadTargets();
+</script>
+</body>
+</html>
