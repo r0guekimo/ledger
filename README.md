@@ -21,7 +21,7 @@ No cloud, no external services, no signup. Everything runs on `localhost`.
 
 ```bash
 git clone <this-repo>
-cd bb-mapper
+cd ledger
 mapper.bat            # Windows: creates venv, installs deps, starts the API on :8000
 ```
 
