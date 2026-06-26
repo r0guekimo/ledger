@@ -1,6 +1,6 @@
 # Ledger
 
-A lightweight local recon data store for bug bounty hunting, built to be driven by an AI agent (e.g. Claude Code) instead of clicked through by hand.
+A lightweight local recon data store for bug bounty hunting, built to be driven by an AI agent (e.g. Claude Code or Google Antigravity) instead of clicked through by hand.
 
 Ledger keeps your targets, subdomains, notes, findings, and alerts in one place — a small FastAPI backend, a SQLite database, a CLI for agents to call, and a simple dashboard for you to look at. It's the "mapper" piece of a multi-agent recon workflow: hunting agents read and write to it, you read it back through the dashboard or the CLI, and nothing leaves your machine.
 
@@ -13,7 +13,7 @@ Running one big "go find bugs" agent burns context and produces unfocused output
 - **API** — FastAPI + SQLite (`api/main.py`)
 - **CLI** — `bbm`, a Click-based command-line tool agents call to read/write data (`cli/bbm.py`)
 - **Dashboard** — single-page HTML/JS UI served by the same API (`web/index.html`)
-- **Skill** — a `SKILL.md` that teaches Claude Code how and when to use the `bbm` CLI (`skills/ledger/SKILL.md`)
+- **Skill** — a `SKILL.md` that teaches an agent (Claude Code or Antigravity) how and when to use the `bbm` CLI (`skills/ledger/SKILL.md`)
 
 No cloud, no external services, no signup. Everything runs on `localhost`.
 
@@ -34,7 +34,7 @@ Then in a second terminal:
 
 Open `http://localhost:8000/ui` to see the dashboard.
 
-First time setting up a machine with nothing on it (no Python, no Claude Code)? See [GUIDE.md](./GUIDE.md) for the full walkthrough.
+First time setting up a machine with nothing on it (no Python, no agent installed)? See [GUIDE.md](./GUIDE.md) for the full walkthrough.
 
 ## Structure
 
@@ -49,14 +49,28 @@ bb-mapper/
 │   └── index.html         ← dashboard, served at /ui
 ├── skills/
 │   └── ledger/
-│       └── SKILL.md       ← Claude Code skill — install into ~/.claude/skills/
+│       └── SKILL.md       ← agent skill — install into Claude Code or Antigravity's skills folder
 ├── mapper.bat              ← Windows launcher (venv + install + start)
 └── requirements.txt
 ```
 
-## Using it with Claude Code
+## Using it with an AI agent
 
-Copy `skills/ledger/` into your Claude Code skills directory (typically `~/.claude/skills/` on Windows: `%USERPROFILE%\.claude\skills\`). With the API running, Claude Code will pick up the skill automatically when you ask it about targets, recon notes, or findings, and will drive `bbm` on your behalf.
+Ledger's skill works with any agent that supports the Agent Skills standard (`SKILL.md`). Copy `skills/ledger/` into the right folder for whichever agent you're using:
+
+**Claude Code**
+
+```
+%USERPROFILE%\.claude\skills\ledger\SKILL.md
+```
+
+**Google Antigravity**
+
+```
+%USERPROFILE%\.gemini\config\skills\ledger\SKILL.md
+```
+
+With the API running (`mapper.bat`), either agent will pick up the skill automatically when you ask it about targets, recon notes, or findings, and will drive `bbm` on your behalf.
 
 ## CLI reference
 
