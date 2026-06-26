@@ -251,4 +251,4 @@ Hard refresh the browser (Ctrl+F5). The dashboard calls the same API as the CLI 
 For Claude Code, confirm the file is literally at `C:\Users\<you>\.claude\skills\ledger\SKILL.md`. For Antigravity, confirm it's at `C:\Users\<you>\.gemini\config\skills\ledger\SKILL.md`. In both cases it must not be nested one level deeper or shallower. Restart the agent after adding it.
 
 **I deleted/moved the project folder and now nothing works**
-The CLI and `main.py` both compute paths relative to their own location, so as long as the folder structure (`api/`, `cli/`, `db/`, `web/` all siblings) stays intact, you can move the whole `bb-mapper` folder anywhere. Just `cd` to the new location before running `mapper.bat` again — it'll recreate `.venv` there if needed.
+The CLI and `main.py` both compute paths relative to their own location, so as long as the folder structure (`api/`, `cli/`, `db/`, `web/` all siblings) stays intact, you can move the whole `bb-mapper` folder anywhere. Just `cd` to the new location before running `mapper.bat` again — it'll recreate `.venv` there if needed. 

@@ -95,4 +95,4 @@ Functional — backend, CLI, dashboard, and skill are all wired and consistent w
 
 ## License
 
-Personal tooling — adapt as you like.
+Personal tooling — adapt as you like. 
