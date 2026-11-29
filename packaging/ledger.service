@@ -1,0 +1,15 @@
+[Unit]
+Description=Ledger recon data store (API + dashboard on 127.0.0.1:8000)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/lgr serve --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=2
+# Hardening (user service)
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target
