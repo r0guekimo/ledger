@@ -33,3 +33,14 @@ def test_unreachable_server_message(monkeypatch):
     monkeypatch.setattr(m, "API", "http://127.0.0.1:1")
     r = CliRunner().invoke(cli, ["target", "list"])
     assert r.exit_code == 1 and "lgr serve" in r.output
+
+
+def test_install_skill_overwrites_readonly_file(tmp_path):
+    import os, stat
+    old = tmp_path / "ledger" / "SKILL.md"
+    old.parent.mkdir(parents=True)
+    old.write_text("old v1 skill")
+    os.chmod(old, stat.S_IREAD)  # read-only, like the Windows failure
+    r = CliRunner().invoke(cli, ["install-skill", "--dir", str(tmp_path)])
+    assert r.exit_code == 0, r.output
+    assert "lgr" in old.read_text()

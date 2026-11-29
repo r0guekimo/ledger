@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import sqlite3
+import stat
 import sys
 from pathlib import Path
 
@@ -409,10 +410,34 @@ def install_skill(agent, target_dir):
             dests.append(home / ".claude" / "skills")
         if agent in ("antigravity", "both"):
             dests.append(home / ".gemini" / "config" / "skills")
+    failed = False
     for dest in dests:
-        for skill in sorted(p for p in bundled.iterdir() if p.is_dir()):
-            shutil.copytree(skill, dest / skill.name, dirs_exist_ok=True)
-        click.echo(f"Installed skills -> {dest}")
+        try:
+            for skill in sorted(p for p in bundled.iterdir() if p.is_dir()):
+                shutil.copytree(skill, dest / skill.name, dirs_exist_ok=True,
+                                copy_function=_copy_overwrite)
+            click.echo(f"Installed skills -> {dest}")
+        except (OSError, shutil.Error) as e:
+            failed = True
+            click.echo(f"[ERROR] Could not write skills to {dest}: {e}", err=True)
+            click.echo("  Close Claude Code / your editor if it has the skill open, or remove the old "
+                       "folder and retry:", err=True)
+            click.echo(f"  rmdir /s /q \"{dest / 'ledger'}\"   (Windows)   rm -rf '{dest / 'ledger'}'   (Linux/macOS)",
+                       err=True)
+    if failed:
+        sys.exit(1)
+
+
+def _copy_overwrite(src, dst):
+    """copy2, but clear a read-only flag on an existing destination first (common on Windows)."""
+    try:
+        shutil.copy2(src, dst)
+    except PermissionError:
+        if os.path.exists(dst):
+            os.chmod(dst, stat.S_IWRITE | stat.S_IREAD)
+            shutil.copy2(src, dst)
+        else:
+            raise
 
 
 def main():
