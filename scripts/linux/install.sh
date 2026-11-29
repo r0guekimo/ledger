@@ -40,11 +40,19 @@ echo "[ledger] installed: $BIN_DIR/lgr  ($("$BIN_DIR/lgr" --version))"
 case ":$PATH:" in *":$BIN_DIR:"*) ;; *) echo "[ledger] NOTE: add to PATH ->  export PATH=\"$BIN_DIR:\$PATH\"";; esac
 
 if [ "$SERVICE" = 1 ]; then
-  mkdir -p "$UNIT_DIR"
-  UNIT_SRC="$HERE/ledger.service"; [ -f "$UNIT_SRC" ] || UNIT_SRC="$HERE/../../packaging/ledger.service"
-  cp "$UNIT_SRC" "$UNIT_DIR/ledger.service"
-  systemctl --user daemon-reload && systemctl --user enable --now ledger
-  echo "[ledger] service running. Logs: journalctl --user -u ledger -f"
+  if [ "$(id -u)" = 0 ]; then
+    echo "[ledger] --service installs a *user* service: re-run without sudo/root. Skipping service." >&2
+  elif ! systemctl --user show-environment >/dev/null 2>&1; then
+    echo "[ledger] No systemd user session here (WSL without systemd, a container, or a non-systemd distro). Skipping service." >&2
+    echo "         WSL fix: put '[boot]' and 'systemd=true' in /etc/wsl.conf, run 'wsl --shutdown' in Windows, reopen." >&2
+    echo "         Or just run it in a terminal:  lgr serve" >&2
+  else
+    mkdir -p "$UNIT_DIR"
+    UNIT_SRC="$HERE/ledger.service"; [ -f "$UNIT_SRC" ] || UNIT_SRC="$HERE/../../packaging/ledger.service"
+    cp "$UNIT_SRC" "$UNIT_DIR/ledger.service"
+    systemctl --user daemon-reload && systemctl --user enable --now ledger
+    echo "[ledger] service running. Status: systemctl --user status ledger   Logs: journalctl --user -u ledger -f"
+  fi
 fi
 if [ "$SKILLS" = 1 ]; then "$BIN_DIR/lgr" install-skill --agent both; fi
 
