@@ -39,8 +39,8 @@ def test_install_skill_overwrites_readonly_file(tmp_path):
     import os, stat
     old = tmp_path / "ledger" / "SKILL.md"
     old.parent.mkdir(parents=True)
-    old.write_text("old v1 skill")
+    old.write_text("old v1 skill", encoding="utf-8")
     os.chmod(old, stat.S_IREAD)  # read-only, like the Windows failure
     r = CliRunner().invoke(cli, ["install-skill", "--dir", str(tmp_path)])
     assert r.exit_code == 0, r.output
-    assert "lgr" in old.read_text()
+    assert "lgr" in old.read_text(encoding="utf-8")
