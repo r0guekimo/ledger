@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 """
-bbm — Bug Bounty Mapper CLI
-Usage: python cli/bbm.py <command> [args]
-API defaults to http://localhost:8000 (override with BBM_API env var)
+lgr — Ledger CLI
+Talks to the Ledger API (default http://127.0.0.1:8000, override with LEDGER_API).
+Start the API with:  lgr serve
 """
+
+import json
+import os
+import shutil
+import sqlite3
+import sys
+from pathlib import Path
 
 import click
 import httpx
-import json
-import os
-import sys
 
-API = os.environ.get("BBM_API", "http://localhost:8000")
+from . import __version__
+from .paths import data_dir, db_path
+
+# BBM_API is the pre-2.0 name; still honoured so old setups keep working.
+API = os.environ.get("LEDGER_API") or os.environ.get("BBM_API") or "http://127.0.0.1:8000"
 
 
 def api(method: str, path: str, **kwargs):
@@ -19,33 +27,37 @@ def api(method: str, path: str, **kwargs):
     url = f"{API}{path}"
     try:
         r = httpx.request(method, url, timeout=10, **kwargs)
-        if r.status_code == 204:
-            return None
-        if r.status_code >= 400:
-            try:
-                detail = r.json().get("detail", r.text)
-            except Exception:
-                detail = r.text
-            click.echo(f"[ERROR {r.status_code}] {detail}", err=True)
-            sys.exit(1)
-        return r.json()
     except httpx.ConnectError:
-        click.echo(f"[ERROR] Cannot connect to BB-Mapper at {API}", err=True)
-        click.echo("  Run: mapper.bat  (or: uvicorn api.main:app --port 8000 --reload)", err=True)
+        click.echo(f"[ERROR] Cannot connect to Ledger at {API}", err=True)
+        click.echo("  Start it with:  lgr serve", err=True)
         sys.exit(1)
+    except httpx.HTTPError as e:
+        click.echo(f"[ERROR] {type(e).__name__}: {e}", err=True)
+        sys.exit(1)
+    if r.status_code == 204:
+        return None
+    if r.status_code >= 400:
+        try:
+            detail = r.json().get("detail", r.text)
+        except Exception:
+            detail = r.text
+        click.echo(f"[ERROR {r.status_code}] {detail}", err=True)
+        sys.exit(1)
+    return r.json()
 
 
 def out(data):
     """Pretty-print JSON output"""
-    click.echo(json.dumps(data, indent=2, default=str))
+    click.echo(json.dumps(data, indent=2, default=str, ensure_ascii=False))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CLI root
 # ─────────────────────────────────────────────────────────────────────────────
 @click.group()
+@click.version_option(__version__, prog_name="lgr")
 def cli():
-    """BB-Mapper CLI — manage your bug bounty recon data"""
+    """Ledger CLI — manage your bug bounty recon data"""
     pass
 
 
@@ -157,21 +169,21 @@ def sub_list(target_id):
 def sub_add(target_id, url, status_code):
     """Add a subdomain to a target"""
     body = {"url": url}
-    if status_code:
+    if status_code is not None:
         body["status_code"] = status_code
     out(api("POST", f"/targets/{target_id}/subdomains", json=body))
 
 @sub.command("update")
 @click.argument("sub_id", type=int)
 @click.option("--status-code", type=int, default=None)
-@click.option("--notable", is_flag=True, default=False)
+@click.option("--notable/--not-notable", default=None, help="Flag or unflag as high interest")
 def sub_update(sub_id, status_code, notable):
     """Update a subdomain's status code or notable flag"""
     body = {}
     if status_code is not None:
         body["status_code"] = status_code
-    if notable:
-        body["is_notable"] = True
+    if notable is not None:
+        body["is_notable"] = notable
     out(api("PUT", f"/subdomains/{sub_id}", json=body))
 
 
@@ -221,10 +233,9 @@ def finding_add(target_id, severity, title, desc, status, sub_id):
 def finding_update(finding_id, severity, title, desc, status):
     """Update a finding"""
     body = {}
-    if severity: body["severity"] = severity
-    if title: body["title"] = title
-    if desc: body["description"] = desc
-    if status: body["status"] = status
+    for key, val in (("severity", severity), ("title", title), ("description", desc), ("status", status)):
+        if val is not None:
+            body[key] = val
     out(api("PUT", f"/findings/{finding_id}", json=body))
 
 
@@ -298,5 +309,115 @@ def session_create(target_id, name):
     out(api("POST", f"/targets/{target_id}/sessions", json={"name": name}))
 
 
-if __name__ == "__main__":
+# ─────────────────────────────────────────────────────────────────────────────
+# serve / status
+# ─────────────────────────────────────────────────────────────────────────────
+@cli.command()
+@click.option("--host", default="127.0.0.1", show_default=True,
+              help="Bind address. Ledger has no auth — keep it on loopback.")
+@click.option("--port", type=int, default=8000, show_default=True)
+@click.option("--reload", is_flag=True, help="Auto-reload on code changes (development).")
+def serve(host, port, reload):
+    """Start the Ledger API + dashboard (foreground)."""
+    import uvicorn
+
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        click.echo(f"[WARN] Binding to {host}: Ledger has no authentication.", err=True)
+    click.echo(f"[ledger] v{__version__}  data: {db_path()}")
+    click.echo(f"[ledger] Dashboard: http://127.0.0.1:{port}/ui/   Docs: http://127.0.0.1:{port}/docs")
+    uvicorn.run("ledger.api:app", host=host, port=port, reload=reload, log_level="info")
+
+
+@cli.command()
+def status():
+    """Check that the Ledger API is reachable."""
+    out(api("GET", "/health"))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# db (offline: operates on the SQLite file directly, server may be stopped)
+# ─────────────────────────────────────────────────────────────────────────────
+@cli.group()
+def db():
+    """Database utilities (path, backup, import)"""
+    pass
+
+@db.command("path")
+def db_path_cmd():
+    """Print where the database file lives."""
+    click.echo(db_path())
+
+@db.command("backup")
+@click.argument("dest", type=click.Path(dir_okay=False, path_type=Path), required=False)
+def db_backup(dest):
+    """Safe online backup of the database (default: ./ledger-backup.db)."""
+    src = db_path()
+    if not src.exists():
+        click.echo(f"[ERROR] No database at {src}", err=True)
+        sys.exit(1)
+    dest = dest or Path("ledger-backup.db")
+    _sqlite_copy(src, dest)
+    click.echo(f"Backed up {src} -> {dest}")
+
+@db.command("import")
+@click.argument("source", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--force", is_flag=True, help="Overwrite an existing non-empty database.")
+def db_import(source, force):
+    """Import a pre-2.0 database (e.g. db/bb_mapper.db from the Windows version)."""
+    dest = db_path()
+    if dest.exists() and not force:
+        with sqlite3.connect(str(dest)) as c:
+            try:
+                n = c.execute("SELECT COUNT(*) FROM targets").fetchone()[0]
+            except sqlite3.DatabaseError:
+                n = 0
+        if n:
+            click.echo(f"[ERROR] {dest} already has {n} target(s). Use --force to overwrite.", err=True)
+            sys.exit(1)
+    _sqlite_copy(source, dest)
+    click.echo(f"Imported {source} -> {dest}")
+
+
+def _sqlite_copy(src: Path, dest: Path):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    s = sqlite3.connect(str(src))
+    d = sqlite3.connect(str(dest))
+    try:
+        s.backup(d)
+    finally:
+        d.close()
+        s.close()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# skill install
+# ─────────────────────────────────────────────────────────────────────────────
+@cli.command("install-skill")
+@click.option("--agent", type=click.Choice(["claude", "antigravity", "both"]), default="claude", show_default=True)
+@click.option("--dir", "target_dir", type=click.Path(file_okay=False, path_type=Path), default=None,
+              help="Custom skills directory (overrides --agent).")
+def install_skill(agent, target_dir):
+    """Copy the bundled agent skills into your agent's skills folder."""
+    bundled = Path(__file__).parent / "skills"
+    if not bundled.exists():
+        click.echo("[ERROR] Skills not bundled in this install.", err=True)
+        sys.exit(1)
+    home = Path.home()
+    dests = [target_dir] if target_dir else []
+    if not target_dir:
+        if agent in ("claude", "both"):
+            dests.append(home / ".claude" / "skills")
+        if agent in ("antigravity", "both"):
+            dests.append(home / ".gemini" / "config" / "skills")
+    for dest in dests:
+        for skill in sorted(p for p in bundled.iterdir() if p.is_dir()):
+            shutil.copytree(skill, dest / skill.name, dirs_exist_ok=True)
+        click.echo(f"Installed skills -> {dest}")
+
+
+def main():
     cli()
+
+
+if __name__ == "__main__":
+    main()
