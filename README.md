@@ -16,7 +16,7 @@ git clone https://github.com/r0guekimo/ledger.git && cd ledger
 lgr serve                                     # http://127.0.0.1:8000/ui/
 ```
 
-Needs Python 3.9+ (`sudo apt install python3 python3-venv` on Debian/Ubuntu/Kali). Or grab `ledger-<ver>-linux.tar.gz` from Releases and run the `install.sh` inside it.
+Needs Python 3.10+ (`sudo apt install python3 python3-venv` on Debian/Ubuntu/Kali). Or grab `ledger-<ver>-linux.tar.gz` from Releases and run the `install.sh` inside it.
 
 ### Windows
 

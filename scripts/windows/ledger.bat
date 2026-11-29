@@ -9,7 +9,7 @@ if not exist "%APP%\Scripts\lgr.exe" (
     echo [setup] Creating virtual environment...
     where py >nul 2>nul && (py -3 -m venv "%APP%") || (python -m venv "%APP%")
     if errorlevel 1 (
-        echo [ERROR] Could not create venv. Is Python 3.9+ installed and on PATH?
+        echo [ERROR] Could not create venv. Is Python 3.10+ installed and on PATH?
         pause & exit /b 1
     )
     set "SRC=..\.."

@@ -5,7 +5,7 @@ Covers Linux, Windows and macOS. Pick your section for install; everything after
 ## 1. Install
 
 ### Linux / macOS
-1. Make sure Python 3.9+ exists: `python3 --version`. On Debian/Ubuntu/Kali: `sudo apt install python3 python3-venv git`.
+1. Make sure Python 3.10+ exists: `python3 --version`. On Debian/Ubuntu/Kali: `sudo apt install python3 python3-venv git`.
 2. ```bash
    git clone https://github.com/r0guekimo/ledger.git && cd ledger
    ./scripts/linux/install.sh --skills
@@ -16,7 +16,7 @@ Covers Linux, Windows and macOS. Pick your section for install; everything after
 Optional background service (starts at login, no terminal needed): `./scripts/linux/install.sh --service`, then `systemctl --user status ledger`.
 
 ### Windows
-1. Install Python 3.9+ from python.org and tick **"Add Python to PATH"** on the first screen. Check with `python --version`.
+1. Install Python 3.10+ from python.org and tick **"Add Python to PATH"** on the first screen. Check with `python --version`.
 2. In PowerShell: `git clone https://github.com/r0guekimo/ledger.git ; cd ledger`
 3. Run `.\scripts\windows\ledger.bat` — first run creates the environment and installs; it then starts the server. Run it from PowerShell (not double-click) so errors stay visible.
 4. For `lgr` in other terminals, add `%LOCALAPPDATA%\Ledger\app\Scripts` to PATH, then:

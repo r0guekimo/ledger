@@ -24,7 +24,7 @@ fi
 
 PY="$(command -v python3 || true)"
 [ -n "$PY" ] || { echo "python3 not found. Install it (e.g. sudo apt install python3 python3-venv)." >&2; exit 1; }
-"$PY" -c 'import sys; sys.exit(sys.version_info < (3, 9))' || { echo "Python 3.9+ required." >&2; exit 1; }
+"$PY" -c 'import sys; sys.exit(sys.version_info < (3, 10))' || { echo "Python 3.10+ required." >&2; exit 1; }
 
 # Source: a wheel next to this script (release tarball) or the repo root (git checkout).
 SRC="$(ls "$HERE"/ledger_recon-*.whl 2>/dev/null | head -n1 || true)"
